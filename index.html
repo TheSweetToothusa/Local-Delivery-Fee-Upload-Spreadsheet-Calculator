@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delivery Pricing Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:#f4f5f7;min-height:100vh}
+.hdr{background:linear-gradient(135deg,#0d1b2a,#1b2d45);padding:24px 28px;border-bottom:3px solid #1a73e8}
+.hdr-in{max-width:1400px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.hdr h1{color:#fff;font-size:20px;font-weight:700}
+.hdr p{color:#8899aa;font-size:13px;margin-top:3px}
+.hdr-btns{display:flex;gap:10px;align-items:center}
+.btn{background:#1a73e8;color:#fff;border:none;border-radius:6px;padding:9px 18px;font-size:13px;font-weight:600;cursor:pointer;display:none}
+.btn:hover{background:#1557b0}
+.btn-reset{background:transparent;color:#fff;border:2px solid #fff;border-radius:6px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;display:none}
+.btn-reset:hover{background:rgba(255,255,255,.15)}
+.wrap{max-width:1400px;margin:0 auto;padding:20px 20px 60px}
+.drop{border:2px dashed #c4cdd5;border-radius:12px;padding:56px 40px;text-align:center;cursor:pointer;background:#fff;transition:all .2s;margin-top:8px}
+.drop.over{border-color:#1a73e8;background:#e8f0fe}
+.drop.hide{display:none}
+.err{background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:12px 16px;margin-top:14px;color:#991b1b;font-size:14px;display:none}
+.cards{display:none;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.card{background:#fff;border-radius:8px;padding:16px 18px;border:1px solid #e2e6ea}
+.card-l{font-size:10px;font-weight:700;color:#6b7c93;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.card-v{font-size:22px;font-weight:700}
+.card-v.big{font-size:26px}
+.fbar{display:none;align-items:center;gap:10px;margin-bottom:12px}
+.fbar span{font-size:13px;color:#6b7c93}
+.tw{overflow-x:auto;border-radius:8px;border:1px solid #e2e6ea;box-shadow:0 1px 3px rgba(0,0,0,.05);display:none}
+table{border-collapse:collapse;width:100%;font-size:11.5px;font-family:'SF Mono',Menlo,Consolas,monospace}
+thead th{background:#374151;color:#fff;padding:8px 10px;text-align:left;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;position:sticky;top:0;font-family:-apple-system,sans-serif}
+thead th.zc{background:#0d47a1}
+thead th.fc{background:#1a73e8}
+td{padding:6px 10px;border-bottom:1px solid #eef0f2;color:#1b2d45;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.num{font-weight:600;color:#6b7c93;text-align:center;width:40px}
+td.tl{font-weight:600;color:#2e7d32}
+td.ts{font-weight:600;color:#e65100}
+td.f{font-weight:700;text-align:right}
+td.fv{color:#1b2d45}
+td.fz{color:#aaa}
+tr.loc{background:#e8f5e9}
+tr.se{background:#fff}
+tr.so{background:#fafbfc}
+tfoot td{padding:10px 12px;background:#1b2d45;color:#fff;font-size:13px;font-weight:600;font-family:-apple-system,sans-serif}
+tfoot .tv{color:#4ade80;font-size:15px;font-weight:700;text-align:right}
+</style>
+</head>
+<body>
+<div class="hdr"><div class="hdr-in"><div><h1>Delivery Pricing Calculator</h1><p>Upload a spreadsheet → instant local delivery fees by zip code</p></div><div class="hdr-btns"><button class="btn-reset" id="resetBtn" onclick="reset()">✕ Start Over</button><button class="btn" id="dlBtn" onclick="dl()">↓ Download CSV</button></div></div></div>
+<div class="wrap">
+  <div class="drop" id="drop" onclick="document.getElementById('fi').click()">
+    <div style="font-size:44px;margin-bottom:10px">📊</div>
+    <div style="font-size:17px;font-weight:600;color:#1b2d45" id="dropT">Drop your spreadsheet here</div>
+    <div style="font-size:13px;color:#6b7c93;margin-top:4px">CSV, XLS, or XLSX — click or drag & drop</div>
+    <input type="file" id="fi" accept=".csv,.xlsx,.xls,.tsv" style="display:none">
+  </div>
+  <div class="err" id="err"></div>
+  <div class="cards" id="cards">
+    <div class="card" style="border-left:4px solid #1b2d45"><div class="card-l">Total Orders</div><div class="card-v" id="cTotal" style="color:#1b2d45">0</div></div>
+    <div class="card" style="border-left:4px solid #2e7d32"><div class="card-l">Local Deliveries</div><div class="card-v" id="cLocal" style="color:#2e7d32">0</div></div>
+    <div class="card" style="border-left:4px solid #e65100"><div class="card-l">Shipping</div><div class="card-v" id="cShip" style="color:#e65100">0</div></div>
+    <div class="card" style="border-left:4px solid #1a73e8"><div class="card-l">Total Delivery Fees</div><div class="card-v big" id="cFees" style="color:#1a73e8">$0</div></div>
+  </div>
+  <div class="fbar" id="fbar"><span id="flab"></span></div>
+  <div class="tw" id="tw"><table><thead id="th"></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table></div>
+</div>
+<script>
+const Z={33004:25,33008:20,33009:20,33010:25,33011:25,33012:25,33013:25,33014:25,33015:25,33016:30,33018:25,33019:20,33020:30,33021:20,33022:20,33023:20,33024:20,33025:30,33026:25,33027:25,33028:25,33029:30,33030:30,33031:65,33032:65,33033:65,33034:65,33035:65,33039:65,33054:20,33055:20,33056:20,33060:30,33062:30,33063:35,33064:35,33065:40,33066:35,33067:40,33068:35,33069:30,33071:35,33073:40,33076:30,33101:25,33109:40,33122:30,33124:25,33125:25,33126:30,33127:20,33128:25,33129:25,33130:25,33131:25,33132:25,33133:25,33134:25,33135:25,33136:25,33137:20,33138:20,33139:25,33140:20,33141:20,33142:25,33143:20,33144:30,33145:25,33146:25,33147:20,33149:30,33150:20,33154:20,33155:30,33156:35,33157:50,33158:40,33159:30,33160:15,33161:20,33162:15,33165:35,33166:30,33167:20,33168:20,33169:20,33170:65,33172:30,33173:35,33175:35,33176:35,33177:65,33178:30,33179:15,33180:15,33181:20,33182:35,33183:40,33184:35,33185:40,33186:40,33187:65,33189:65,33190:65,33192:40,33193:40,33194:40,33196:65,33301:25,33302:30,33304:25,33305:30,33306:30,33307:30,33308:30,33309:30,33312:25,33313:30,33314:30,33315:25,33316:25,33317:30,33319:35,33320:25,33321:30,33322:30,33323:25,33324:30,33325:30,33326:30,33327:25,33328:25,33330:30,33331:30,33332:30,33334:30,33351:25,33394:65,33426:50,33428:50,33431:50,33432:50,33433:50,33434:65,33435:65,33436:65,33437:65,33441:40,33442:55,33444:55,33445:55,33446:65,33458:65,33460:55,33461:55,33462:65,33463:55,33467:55,33469:65,33473:55,33484:50,33486:55,33487:55,33496:55,33498:50};
+let FN="",HD=[],RW=[];
+const $=id=>document.getElementById(id);
+const drop=$("drop"),fi=$("fi");
+
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
+drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");e.dataTransfer.files[0]&&go(e.dataTransfer.files[0])};
+fi.onchange=e=>e.target.files[0]&&go(e.target.files[0]);
+
+function xzip(v){if(v==null||v==="")return null;const s=String(v).trim(),m=s.match(/(\d{5})/);return m?+m[1]:null}
+function cls(z){if(z===null)return{t:"Shipping",f:0};return Z[z]!==undefined?{t:"Local Delivery",f:Z[z]}:{t:"Shipping",f:0}}
+function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML}
+
+function findZipCol(h){
+  for(let i=0;i<h.length;i++){const s=String(h[i]||"").toLowerCase();if(s.includes("zip")||s.includes("postal"))return i}
+  return -1;
+}
+function findZipByData(rows,n){
+  const sc=new Array(n).fill(0);
+  const sample=rows.slice(0,Math.min(50,rows.length));
+  for(const r of sample)for(let j=0;j<n;j++){const v=String(r[j]||"").trim();if(/^\d{5}(\.\d+)?$/.test(v))sc[j]++}
+  const mx=Math.max(...sc);return mx>=3?sc.indexOf(mx):-1;
+}
+function findHeaderRow(rows){
+  const kw=["name","address","city","state","zip","phone","worker","company","recipient","delivery","basket","send","gift"];
+  let bi=0,bs=-1;
+  for(let i=0;i<Math.min(10,rows.length);i++){
+    let sc=0;const r=rows[i];
+    for(const c of r){const s=String(c||"").toLowerCase().trim();if(s)sc++;for(const k of kw)if(s.includes(k)){sc+=5;break}}
+    if(sc>bs){bs=sc;bi=i}
+  }
+  return bi;
+}
+function isBlankRow(row){
+  for(const c of row){const v=String(c||"").trim();if(v!==""&&v!=="NaN"&&v!=="nan"&&v!=="undefined"&&v!=="null")return false}
+  return true;
+}
+
+function readFile(file){
+  return new Promise((res,rej)=>{
+    const reader=new FileReader();
+    if(/\.csv$/i.test(file.name)||/\.tsv$/i.test(file.name)){
+      reader.onload=e=>{
+        const lines=e.target.result.split(/\r?\n/);
+        const data=[];
+        for(const line of lines){
+          const row=[];let cur="",inQ=false;
+          for(let i=0;i<line.length;i++){
+            const ch=line[i];
+            if(ch==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++}else inQ=!inQ}
+            else if(ch===","&&!inQ){row.push(cur.trim());cur=""}
+            else cur+=ch;
+          }
+          row.push(cur.trim());data.push(row);
+        }
+        res(data);
+      };
+      reader.onerror=()=>rej(new Error("Failed to read file"));
+      reader.readAsText(file);
+    }else{
+      reader.onload=e=>{
+        try{
+          const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+          const ws=wb.Sheets[wb.SheetNames[0]];
+          res(XLSX.utils.sheet_to_json(ws,{header:1,defval:""}));
+        }catch(err){rej(err)}
+      };
+      reader.onerror=()=>rej(new Error("Failed to read file"));
+      reader.readAsArrayBuffer(file);
+    }
+  });
+}
+
+async function go(file){
+  FN=file.name;$("err").style.display="none";$("dropT").textContent="Processing...";
+  try{
+    const data=await readFile(file);
+    if(!data||data.length<2)throw new Error("File appears empty.");
+    const hi=findHeaderRow(data);
+    const hdrs=data[hi].map(h=>String(h||"").trim());
+    const rawDataRows=data.slice(hi+1);
+    let zi=findZipCol(hdrs);
+    if(zi===-1)zi=findZipByData(rawDataRows,hdrs.length);
+    if(zi===-1)throw new Error("No Zip Code column found. Headers: "+hdrs.filter(h=>h).join(", "));
+
+    HD=hdrs;RW=[];
+    let orderNum=0,lc=0,sc=0,tf=0;
+    for(let i=0;i<rawDataRows.length;i++){
+      const raw=rawDataRows[i];
+      const cells=hdrs.map((_,j)=>(raw[j]!=null)?String(raw[j]):"");
+      if(isBlankRow(cells))continue;
+      orderNum++;
+      const zip=xzip(cells[zi]);
+      const{t,f}=cls(zip);
+      if(t==="Local Delivery"){lc++;tf+=f}else sc++;
+      RW.push({n:orderNum,c:cells,t,f});
+    }
+
+    let hh='<tr><th>#</th>';
+    hdrs.forEach((h,i)=>{hh+=`<th class="${i===zi?'zc':''}">${esc(h)}</th>`});
+    hh+='<th class="fc">Delivery Type</th><th class="fc">Delivery Fee</th></tr>';
+    $("th").innerHTML=hh;
+
+    let bb='';let si=0;
+    for(const r of RW){
+      const rc=r.t==="Local Delivery"?"loc":(si++%2===0?"se":"so");
+      bb+=`<tr class="${rc}"><td class="num">${r.n}</td>`;
+      r.c.forEach(c=>{bb+=`<td>${esc(c)}</td>`});
+      bb+=`<td class="${r.t==="Local Delivery"?"tl":"ts"}">${r.t}</td>`;
+      bb+=`<td class="f ${r.f>0?"fv":"fz"}">${r.f>0?"$"+r.f:"$0"}</td></tr>`;
+    }
+    $("tb").innerHTML=bb;
+    $("tf").innerHTML=`<tr><td colspan="${hdrs.length+1}">Local: ${lc} • Shipping: ${sc} • Total Orders: ${RW.length}</td><td>TOTAL</td><td class="tv">$${tf.toLocaleString()}</td></tr>`;
+
+    $("cTotal").textContent=RW.length;
+    $("cLocal").textContent=lc;
+    $("cShip").textContent=sc;
+    $("cFees").textContent="$"+tf.toLocaleString();
+    $("flab").textContent="📎 "+file.name;
+
+    drop.classList.add("hide");
+    $("cards").style.display="grid";
+    $("fbar").style.display="flex";
+    $("tw").style.display="block";
+    $("dlBtn").style.display="inline-block";
+    $("resetBtn").style.display="inline-block";
+  }catch(e){
+    $("err").textContent=e.message;$("err").style.display="block";
+    $("dropT").textContent="Drop your spreadsheet here";
+  }
+}
+
+function reset(){
+  drop.classList.remove("hide");$("dropT").textContent="Drop your spreadsheet here";
+  $("cards").style.display="none";$("fbar").style.display="none";
+  $("tw").style.display="none";$("dlBtn").style.display="none";$("resetBtn").style.display="none";
+  $("th").innerHTML="";$("tb").innerHTML="";$("tf").innerHTML="";
+  $("err").style.display="none";
+  fi.value="";HD=[];RW=[];
+}
+
+function dl(){
+  if(!RW.length)return;
+  const h=["#",...HD,"Delivery Type","Delivery Fee"];
+  const lines=RW.map(r=>{
+    const v=[r.n,...r.c,r.t,r.f>0?"$"+r.f:"$0"];
+    return v.map(c=>{const s=String(c);return(s.includes(",")||s.includes('"')||s.includes("\n"))?'"'+s.replace(/"/g,'""')+'"':s}).join(",");
+  });
+  const csv=[h.join(","),...lines].join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download=FN.replace(/\.[^.]+$/,"")+"_priced.csv";a.click();
+}
+</script>
+</body>
+</html>
